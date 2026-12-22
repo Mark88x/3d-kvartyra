@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><title>3D-прогулянка квартирою</title>
+<meta name="description" content="Приклад: 3D-модель квартири, яку можна крутити й обходити в браузері.">
+<meta property="og:title" content="Квартира 49,5 м² у 3D">
+<meta property="og:description" content="Крутіть макет і ходіть кімнатами просто в браузері. Квартира вигадана, це приклад.">
+<meta property="og:image" content="https://mark88x.github.io/3d-kvartyra/preview.jpg">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:light;--ink:#22262a;--bg:#d9dad6;--card:#fffffff0;--acc:#c4512d}
+*{box-sizing:border-box;min-width:0}html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:600 15px/1.35 Manrope,"Segoe UI",sans-serif;-webkit-user-select:none;user-select:none}
+canvas#v{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+header{position:fixed;left:16px;top:14px;pointer-events:none;transition:opacity .3s}h1{margin:0;font-size:clamp(20px,3.4vw,30px);line-height:1.1;font-weight:800}header p{margin:4px 0 0;font-weight:500}
+body.walk header h1{display:none}body.walk header p{background:var(--card);padding:7px 12px;border-radius:10px;margin:0}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 12px 14px;overflow-x:auto;scrollbar-width:none;justify-content:safe center}nav::-webkit-scrollbar{display:none}
+button{flex:none;min-height:44px;border:0;border-radius:11px;padding:0 16px;background:var(--card);color:var(--ink);font:inherit;font-weight:700;cursor:pointer;box-shadow:0 2px 10px #0002}button[aria-pressed=true]{background:var(--ink);color:#fff}button.go{background:var(--acc);color:#fff}button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.lb{position:fixed;left:0;top:0;transform-origin:0 0;min-height:0;padding:5px 10px;border-radius:9px;font-size:13px;line-height:1.25;text-align:center;box-shadow:0 1px 6px #0003}.lb span{display:block;font-weight:500}
+body.walk .lb{display:none}#map{position:fixed;right:16px;top:16px;width:172px;height:132px;border-radius:12px;background:var(--card);display:none;cursor:pointer}body.walk #map{display:block}
+#load{position:fixed;inset:0;display:grid;place-content:center;gap:12px;background:var(--bg);text-align:center;transition:opacity .5s}#load i{display:block;width:220px;height:6px;border-radius:3px;background:#0002;overflow:hidden}#load b{display:block;height:100%;width:0;background:var(--acc)}
+@media(max-width:600px){#map{width:130px;height:100px}.lb{font-size:12px;padding:4px 7px}button:not(.lb){padding:0 13px}nav{justify-content:flex-start}}
+</style></head><body>
+<canvas id="v" tabindex="0" aria-label="3D-модель квартири"></canvas>
+<header><h1>Квартира 49,5 м² у 3D</h1><p id="hint">Крутіть макет, натисніть на кімнату, щоб зайти. Квартира вигадана, це приклад.</p></header>
+<canvas id="map" width="344" height="264" aria-label="План квартири"></canvas>
+<nav id="nav"></nav><div id="load"><span id="lt">Завантажую квартиру</span><i><b id="lb"></b></i></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {Reflector} from 'three/addons/objects/Reflector.js';
+const PLAN={"rooms":[["Кухня-вітальня",0,0,430,360],["Спальня",442,0,382,360],["Дитяча",572,372,252,252],["Коридор",222,372,338,252],["Санвузол",0,372,210,252]],"walls":[["h",-38,0,-38,0],["h",-38,0,0,120],["h",-38,0,120,210],["h",-38,0,210,222],["h",-38,0,222,310],["h",-38,0,310,430],["h",-38,0,430,442],["h",-38,0,442,545],["h",-38,0,545,560],["h",-38,0,560,572],["h",-38,0,572,725],["h",-38,0,725,824],["h",-38,0,824,862],["h",624,662,-38,0],["h",624,662,0,210],["h",624,662,210,222],["h",624,662,222,400],["h",624,662,495,560],["h",624,662,560,572],["h",624,662,572,824],["h",624,662,824,862],["v",-38,0,0,360],["v",-38,0,360,372],["v",-38,0,372,624],["v",824,862,0,360],["v",824,862,360,372],["v",824,862,372,430],["v",824,862,430,560],["v",824,862,560,624],["h",360,372,0,210],["h",360,372,210,222],["h",360,372,222,300],["h",360,372,390,430],["h",360,372,430,442],["h",360,372,442,462],["h",360,372,542,560],["h",360,372,560,572],["h",360,372,572,824],["v",430,442,0,360],["v",560,572,372,520],["v",560,572,600,624],["v",210,222,372,500],["v",210,222,570,624]],"obst":[[390,394,270,360],[458,462,280,360],[572,652,516,520],[222,292,496,500],[0,64,4,254],[118,212,68,192],[80,120,78,182],[210,250,78,182],[338,430,60,264],[266,316,118,202],[382,414,18,50],[640,824,88,252],[780,824,46,84],[780,824,256,294],[442,506,18,242],[558,622,320,360],[574,772,372,464],[698,824,564,624],[732,772,526,566],[222,378,572,624],[526,560,398,492],[0,176,538,624],[0,54,382,450],[116,168,372,442]]}, SCALE=4.107, BYTES=6354253;
+const $=i=>document.getElementById(i), cv=$('v'), CAP=location.hash==='#cap';
+const SHORT=['Кухня-вітальня','Спальня','Дитяча','Коридор','Санвузол'];
+// точка входу в кожну кімнату: x, y плану (м), поворот і нахил голови (градуси)
+const SPOT=[[2.62,3.2,-20,-9],[5.35,2.95,52,-10],[5.98,4.92,96,-10],[2.85,4.25,101,-9],[1.88,5.2,-90,-22]];
+const LAB=[[2.15,1.8],[6.33,1.8],[7.1,5.0],[3.9,4.6],[1.05,4.75]];
+const ren=new T.WebGLRenderer({canvas:cv,antialias:true,preserveDrawingBuffer:CAP}); ren.toneMapping=T.AgXToneMapping; ren.toneMappingExposure=1.85;
+const sc=new T.Scene(), cam=new T.PerspectiveCamera(40,1,.05,200); sc.background=new T.Color('#d9dad6');
+let got=0; const add=n=>{got+=n;$('lb').style.width=Math.min(100,got/BYTES*100)+'%'};
+async function grab(u){const r=await fetch(u);if(!r.ok)throw Error(u+' '+r.status);const rd=r.body.getReader(),p=[];for(;;){const{done,value}=await rd.read();if(done)break;p.push(value);add(value.length)}return new Blob(p)}
+async function tex(u,srgb=true){const b=await grab(u),i=await createImageBitmap(b,{imageOrientation:'none'}),t=new T.Texture(i);t.flipY=false;t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.needsUpdate=true;return t}
+const mats={}, hid=[], solidMesh=[], mirrors=[]; let sky;
+async function load(){
+  const [g,lm,sk]=await Promise.all([grab('flat.json').then(b=>b.text()).then(t=>Uint8Array.from(atob(JSON.parse(t)[0]),c=>c.charCodeAt(0)).buffer).then(b=>new GLTFLoader().parseAsync(b,'')),tex('light.webp'),tex('sky.jpg')]);
+  lm.channel=1;lm.generateMipmaps=false;lm.minFilter=T.LinearFilter;
+  const GL={black:[.35,0],metal:[.3,1],ceram:[.18,0],lam:[.42,0],gres:[.45,0],wtile:[.3,0],oak:[.55,0],oakd:[.55,0]}, TWO=/curt|leaf|cream|c_shade|e_lamp/;
+  g.scene.traverse(o=>{if(!o.isMesh)return;const m=o.material,n=m.name,base={color:m.color,map:m.map,name:n,side:TWO.test(n)?T.DoubleSide:T.FrontSide};
+    if(m.map)m.map.anisotropy=8;
+    if(!mats[n]){let k;if(/_lamp/.test(n))k=new T.MeshBasicMaterial({color:new T.Color(2.6,2.35,2.0),side:T.DoubleSide,name:n});
+      else if(GL[n])k=new T.MeshStandardMaterial({...base,lightMap:lm,lightMapIntensity:SCALE*Math.PI,roughness:GL[n][0],metalness:GL[n][1],envMapIntensity:.3});
+      else k=new T.MeshBasicMaterial({...base,lightMap:lm,lightMapIntensity:SCALE*Math.PI});mats[n]=k}
+    o.material=mats[n];solidMesh.push(o);if(/^(ceil|ext|c_)/.test(n))hid.push(o)});
+  sc.add(g.scene);
+  sky=new T.Mesh(new T.SphereGeometry(90,40,24),new T.MeshBasicMaterial({map:sk,side:T.BackSide,toneMapped:false}));sky.scale.y=-1;sky.position.y=-3;sc.add(sky);
+  // тінь під макетом
+  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.filter='blur(18px)';x.fillStyle='#000';x.fillRect(46,58,164,140);const st=new T.CanvasTexture(c);
+  shadow=new T.Mesh(new T.PlaneGeometry(14.2,11.6),new T.MeshBasicMaterial({map:st,transparent:true,opacity:.42,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.set(4.12,-.06,3.12);sc.add(shadow);
+  // відбиття для глянцю
+  setHidden(false);const cr=new T.WebGLCubeRenderTarget(256,{type:T.HalfFloatType}),cc=new T.CubeCamera(.1,60,cr);cc.position.set(2.6,1.5,2.2);sc.add(cc);const tm=ren.toneMapping;ren.toneMapping=T.NoToneMapping;cc.update(ren,sc);ren.toneMapping=tm;
+  const env=new T.PMREMGenerator(ren).fromCubemap(cr.texture).texture;for(const k in mats)if(mats[k].isMeshStandardMaterial){mats[k].envMap=env;mats[k].needsUpdate=true}
+  // дзеркала: центр, ширина, висота, напрям
+  for(const [px,py,pz,w,h,ry,room] of [[5.045,1.215,1.30,.71,2.35,Math.PI/2,1],[3.384,1.215,5.716,.73,2.35,Math.PI,3],[.037,1.55,4.16,.5,.74,Math.PI/2,4],[2.272,1.40,4.29,.45,.85,Math.PI/2,3]]){const r=new Reflector(new T.PlaneGeometry(w,h),{textureWidth:768,textureHeight:1024,color:0xd6dcda,multisample:2});r.position.set(px,py,pz);r.rotation.y=ry;r.visible=false;r.room=room;sc.add(r);mirrors.push(r)}
+}
+let shadow; function setHidden(h){for(const o of hid)o.visible=!h;if(sky)sky.visible=!h;if(shadow)shadow.visible=h}
+// ---------- прохідність
+const CS=.08,NX=Math.ceil(8.24/CS),NY=Math.ceil(6.24/CS),FREE=new Uint8Array(NX*NY),RAD=.19;
+const boxes=[...PLAN.walls.map(([a,c0,c1,s,e])=>a==='h'?[s,e,c0,c1]:[c0,c1,s,e]),...PLAN.obst].map(b=>b.map(v=>v/100));
+const blocked=(x,y,r=RAD)=>x<r||y<r||x>8.24-r||y>6.24-r||boxes.some(([a,b,c,d])=>{const dx=Math.max(a-x,0,x-b),dy=Math.max(c-y,0,y-d);return dx*dx+dy*dy<r*r});
+for(let j=0;j<NY;j++)for(let i=0;i<NX;i++)FREE[j*NX+i]=blocked((i+.5)*CS,(j+.5)*CS)?0:1;
+const cell=(x,y)=>[Math.min(NX-1,Math.max(0,x/CS|0)),Math.min(NY-1,Math.max(0,y/CS|0))];
+function near(x,y){const [a,b]=cell(x,y);let best=-1,bd=1e9;for(let j=0;j<NY;j++)for(let i=0;i<NX;i++)if(FREE[j*NX+i]){const d=(i-a)**2+(j-b)**2;if(d<bd){bd=d;best=j*NX+i}}return best}
+function route(x0,y0,x1,y1){const s=near(x0,y0),t=near(x1,y1),D=new Float32Array(NX*NY).fill(1e9),P=new Int32Array(NX*NY).fill(-1),Q=[[0,s]];D[s]=0;
+  while(Q.length){let m=0;for(let i=1;i<Q.length;i++)if(Q[i][0]<Q[m][0])m=i;const [,u]=Q.splice(m,1)[0];if(u===t)break;const ux=u%NX,uy=u/NX|0;
+    for(let dy=-1;dy<2;dy++)for(let dx=-1;dx<2;dx++){if(!dx&&!dy)continue;const a=ux+dx,b=uy+dy,v=b*NX+a;if(a<0||b<0||a>=NX||b>=NY||!FREE[v]||!FREE[uy*NX+a]||!FREE[b*NX+ux])continue;const d=D[u]+Math.hypot(dx,dy);if(d<D[v]-1e-4){D[v]=d;P[v]=u;Q.push([d+Math.hypot(a-t%NX,b-(t/NX|0)),v])}}}
+  if(P[t]<0&&t!==s)return[];let p=[],u=t;while(u!==-1){p.push([(u%NX+.5)*CS,((u/NX|0)+.5)*CS]);u=P[u]}p.reverse();
+  const clear=(a,b)=>{const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.04);for(let i=0;i<=n;i++){const [i0,j0]=cell(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n);if(!FREE[j0*NX+i0])return false}return true};
+  const o=[p[0]];let i=0;while(i<p.length-1){let k=p.length-1;while(k>i+1&&!clear(p[i],p[k]))k--;o.push(p[k]);i=k}return o.slice(1)}
+// ---------- стан
+let mode='orbit',fly=null,path=[],goal=null,cur=-1,spin=true; const keys={};
+const O={t:-.55,p:.72,d:13.5,x:4.12,y:.7,z:3.12}, W={x:2.75,y:3.2,a:-.38,b:-.15}, D2R=Math.PI/180;
+const fit=()=>cam.aspect<1?Math.min(2.1,1.12/cam.aspect):Math.max(1,1.25/cam.aspect);
+function pose(m){if(m==='orbit'){const d=O.d*fit(),p=new T.Vector3(O.x+d*Math.cos(O.p+0)*Math.sin(O.t)*1,O.y+d*Math.sin(O.p),O.z+d*Math.cos(O.p)*Math.cos(O.t));const q=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(p,new T.Vector3(O.x,O.y,O.z),new T.Vector3(0,1,0)));return{p,q,f:40}}
+  return{p:new T.Vector3(W.x,1.58,W.y),q:new T.Quaternion().setFromEuler(new T.Euler(W.b,-W.a,0,'YXZ')),f:cam.aspect<1?78:62}}
+function put(o){cam.position.copy(o.p);cam.quaternion.copy(o.q);if(cam.fov!==o.f){cam.fov=o.f;cam.updateProjectionMatrix()}}
+const roomAt=(x,y)=>PLAN.rooms.findIndex(r=>x*100>=r[1]-7&&x*100<=r[1]+r[3]+7&&y*100>=r[2]-7&&y*100<=r[2]+r[4]+7);
+function show(m){document.body.classList.toggle('walk',m==='walk');setHidden(m==='orbit')}
+function to(m,i){if(m==='walk'){const s=SPOT[i??0];if(mode==='orbit'){const f=pose('orbit');W.x=s[0];W.y=s[1];W.a=s[2]*D2R;W.b=s[3]*D2R;path=[];goal=null;fly={f,t:0,m};mode='walk'}else{path=route(W.x,W.y,s[0],s[1]);path.push([s[0],s[1]]);goal={a:s[2]*D2R,b:s[3]*D2R}}}
+  else if(mode==='walk'){path=[];goal=null;const f=pose('walk');fly={f,t:0,m};mode='orbit'}ui();wake()}
+function ui(){const r=mode==='walk'?roomAt(W.x,W.y):-1;if(r!==cur||ui.m!==mode){cur=r;ui.m=mode;[...$('nav').children].forEach((b,i)=>{const p=i===0?mode==='orbit':i-1===r;b.setAttribute('aria-pressed',p);if(p)$('nav').scrollTo({left:b.offsetLeft-innerWidth/2+b.offsetWidth/2,behavior:'smooth'})});$('hint').textContent=mode==='orbit'?'Крутіть макет, натисніть на кімнату, щоб зайти. Квартира вигадана, це приклад.':r<0?'':SHORT[r]+', '+area(r)}}
+const area=i=>(PLAN.rooms[i][3]*PLAN.rooms[i][4]/1e4).toFixed(1).replace('.',',')+' м²';
+const nav=['Макет',...SHORT].map((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>i?to('walk',i-1):to('orbit');$('nav').append(b);return b});
+const labs=SHORT.map((n,i)=>{const b=document.createElement('button');b.className='lb';b.textContent=n;const s=document.createElement('span');s.textContent=area(i);b.append(s);b.onclick=()=>to('walk',i);document.body.insertBefore(b,$('load'));return b});
+// ---------- керування
+const pt=new Map();let moved=0,pd=0;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pt.set(e.pointerId,[e.clientX,e.clientY]);moved=0;spin=false;cv.focus()});
+cv.addEventListener('pointermove',e=>{const l=pt.get(e.pointerId);if(!l)return;const dx=e.clientX-l[0],dy=e.clientY-l[1];pt.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(dx)+Math.abs(dy);
+  if(pt.size===2){const [a,b]=[...pt.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pd&&mode==='orbit')O.d=clamp(O.d*pd/d,5,22);pd=d}
+  else if(mode==='orbit'){O.t-=dx*.006;O.p=clamp(O.p+dy*.005,.25,1.5)}else{goal=null;W.a-=dx*.0042;W.b=clamp(W.b+dy*.0036,-1.1,1.0)}wake()});
+const up=e=>{const tap=pt.size===1&&moved<7&&e.type==='pointerup';pt.delete(e.pointerId);pd=0;if(tap)click(e)};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();spin=false;if(mode==='orbit')O.d=clamp(O.d*Math.exp(e.deltaY*.001),5,22);else step(-Math.sign(e.deltaY)*.25,0);wake()},{passive:false});
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)), rc=new T.Raycaster();
+function click(e){if(fly)return;const r=cv.getBoundingClientRect();rc.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),cam);const h=rc.intersectObjects(solidMesh.filter(o=>o.visible))[0];if(!h)return;
+  if(mode==='orbit'){const k=roomAt(h.point.x,h.point.z);if(k>=0)to('walk',k)}else{const q=h.point,n=h.face.normal;let x=q.x,y=q.z;if(q.y>.3){x+=n.x*.5;y+=n.z*.5}goal=null;path=route(W.x,W.y,x,y);wake()}}
+addEventListener('keydown',e=>{if(/^(Arrow|Key[WASDQE])/.test(e.code)&&!e.ctrlKey&&!e.metaKey){keys[e.code]=1;spin=false;e.preventDefault();wake()}if(e.code==='Escape')to('orbit')});addEventListener('keyup',e=>{delete keys[e.code]});addEventListener('blur',()=>{for(const k in keys)delete keys[k]});
+function step(f,s){path=[];goal=null;const dx=Math.sin(W.a)*f+Math.cos(W.a)*s,dy=-Math.cos(W.a)*f+Math.sin(W.a)*s;if(!blocked(W.x+dx,W.y,.16))W.x+=dx;if(!blocked(W.x,W.y+dy,.16))W.y+=dy}
+$('map').onclick=e=>{const r=e.target.getBoundingClientRect(),s=344/r.width;const x=((e.clientX-r.left)*s-12)/38.4,y=((e.clientY-r.top)*s-12)/38.4;goal=null;path=route(W.x,W.y,x,y);wake()};
+const mp=$('map').getContext('2d');function map(){mp.clearRect(0,0,344,264);mp.save();mp.translate(14,12);mp.scale(.384,.384);PLAN.rooms.forEach((r,i)=>{mp.fillStyle=i===cur?'#f3c9b8':'#e4e2dc';mp.fillRect(r[1],r[2],r[3],r[4])});mp.fillStyle='#22262a';for(const [a,c0,c1,s,e] of PLAN.walls)a==='h'?mp.fillRect(s,Math.max(c0,-12),e-s,Math.min(c1,636)-Math.max(c0,-12)):mp.fillRect(Math.max(c0,-12),s,Math.min(c1,836)-Math.max(c0,-12),e-s);
+  mp.translate(W.x*100,W.y*100);mp.rotate(W.a);mp.fillStyle='#c4512d55';mp.beginPath();mp.moveTo(0,0);mp.arc(0,0,120,-Math.PI/2-.55,-Math.PI/2+.55);mp.fill();mp.fillStyle='#c4512d';mp.beginPath();mp.arc(0,0,20,0,7);mp.fill();mp.restore()}
+// ---------- кадр
+const ease=t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2, wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+function tick(dt){let act=false;
+  if(fly){fly.t+=dt/1.7;const k=ease(Math.min(1,fly.t)),b=pose(fly.m);const inside=fly.m==='walk'?k>.72:k<.28;show(inside?'walk':'orbit');cam.position.lerpVectors(fly.f.p,b.p,k);cam.quaternion.slerpQuaternions(fly.f.q,b.q,k);cam.fov=fly.f.f+(b.f-fly.f.f)*k;cam.updateProjectionMatrix();if(fly.t>=1){fly=null;show(mode)}act=true}
+  else{if(mode==='orbit'){if(spin){O.t+=dt*.12;act=true}const l=(keys.ArrowLeft||keys.KeyA?1:0)-(keys.ArrowRight||keys.KeyD?1:0);if(l){O.t+=l*dt*1.4;act=true}}
+    else{const f=(keys.ArrowUp||keys.KeyW?1:0)-(keys.ArrowDown||keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0),r=(keys.ArrowRight||keys.KeyE?1:0)-(keys.ArrowLeft||keys.KeyQ?1:0);if(f||s){step(f*dt*1.9,s*dt*1.6);act=true}if(r){W.a+=r*dt*1.7;act=true}
+      if(path.length){const [x,y]=path[0],dx=x-W.x,dy=y-W.y,d=Math.hypot(dx,dy),v=Math.min(1.9*dt,d);if(d<.03){path.shift()}else{W.x+=dx/d*v;W.y+=dy/d*v;const last=path.length===1&&d<.7;if(!last||!goal){const da=wrap(Math.atan2(dx,-dy)-W.a);if(d>.25)W.a+=da*Math.min(1,dt*3.2);W.b+=(-.12-W.b)*Math.min(1,dt*2)}}act=true}
+      if(goal&&path.length<=1){const da=wrap(goal.a-W.a);W.a+=da*Math.min(1,dt*3.4);W.b+=(goal.b-W.b)*Math.min(1,dt*3.4);act=true;if(!path.length&&Math.abs(da)<.004)goal=null}}
+    put(pose(mode))}
+  return act}
+function draw(){ui();const w=document.body.classList.contains('walk'),r=roomAt(cam.position.x,cam.position.z);if(sky)sky.rotation.y=r===2?4.71:0;for(const m of mirrors)m.visible=w&&(m.room===r||m.room===3&&r===0);ren.render(sc,cam);
+  if(w)map();else{const v=new T.Vector3();LAB.forEach(([x,y],i)=>{v.set(x,.5,y).project(cam);const b=labs[i];b.style.transform=`translate(${(v.x+1)/2*innerWidth}px,${(1-v.y)/2*innerHeight}px) translate(-50%,-50%)`;b.style.opacity=fly?0:1})}}
+let on=false,last=0,ready=false;function loop(t){const dt=Math.min(.05,(t-last)/1000||.016);last=t;const a=tick(dt);draw();if(a||pt.size||Object.keys(keys).length)requestAnimationFrame(loop);else on=false}
+function wake(){if(!on&&ready&&!CAP){on=true;last=performance.now();requestAnimationFrame(loop)}}
+function size(){const w=innerWidth,h=innerHeight;ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();if(ready){tick(0);draw()}}addEventListener('resize',size);size();
+load().then(()=>{ready=true;show('orbit');size();$('load').style.opacity=0;setTimeout(()=>$('load').remove(),CAP?0:500);wake();window.tour={O,W,get sky(){return sky},get mir(){return mirrors},to,tick,draw,set(m){mode=m;fly=null;show(m)},route,blocked,get path(){return path},get busy(){return !!(fly||path.length||goal)},stop(){spin=false}}}).catch(e=>{$('lt').textContent='Не вдалося завантажити модель. Оновіть сторінку.';console.error(e)});
+</script></body></html>
